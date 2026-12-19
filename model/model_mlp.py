@@ -3,7 +3,7 @@ from keras.api.models import Model
 from keras.api.regularizers import l2
 
 
-def  build_mlp_model(
+def build_mlp_model(
     input_shape=(700,),
     hidden_units=[256, 128, 64],
     out_dim=1,

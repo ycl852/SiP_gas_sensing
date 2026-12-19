@@ -6,10 +6,10 @@ import time
 import tensorflow as tf
 from get_data import universal_save
 from get_data import CMixup
-from get_data import plot_training_history
 from model.model_mlp import build_mlp_model
 from sklearn import metrics
 from sklearn.metrics import r2_score
+
 
 def train_model(model, X_train, Y_train, X_val, Y_val,
                 epochs=100, batch_size=16,
@@ -159,9 +159,8 @@ def train_model(model, X_train, Y_train, X_val, Y_val,
     return history
 
 
-def test(model, ratio, test_data):
-    pred_test = model.predict(test_data["data"]) * ratio
-
+def evaluation(model, test_data):
+    pred_test = model.predict(test_data["data"])
     MSE = metrics.mean_squared_error(test_data["labels"], pred_test)
     RMSE = np.sqrt(metrics.mean_squared_error(test_data["labels"], pred_test))
     R2 = metrics.r2_score(test_data["labels"], pred_test)
@@ -194,33 +193,31 @@ def main():
         5. Save model, training history and configuration
         6. Evaluate model on test data
     """
-    with open("result/CH4/20241216/mixup_cnn_eca_lstm/reconstruct_train.pkl", 'rb') as f:  # read
+    with open("result/CH4/20241216/reconstruction/reconstruct_train.pkl", 'rb') as f:  # read
         train_data = pickle.load(f)
-    with open("result/CH4/20241216/mixup_cnn_eca_lstm/reconstruct_val.pkl", 'rb') as f:  # read
+    with open("result/CH4/20241216/reconstruction/reconstruct_val.pkl", 'rb') as f:  # read
         val_data = pickle.load(f)
-    with open("result/CH4/20241216/mixup_cnn_eca_lstm/reconstruct_test.pkl", 'rb') as f:  # read
+    with open("result/CH4/20241216/reconstruction/reconstruct_test.pkl", 'rb') as f:  # read
         test_data = pickle.load(f)
-
     train = train_data["data"]
     train_target = train_data["labels"]
 
     val = val_data["data"]
     val_target = val_data["labels"]
 
-    ratio = 10000
     X_train = np.float32(train)
-    Y_train = np.float32(train_target)/ratio
+    Y_train = np.float32(train_target)
     X_val = np.float32(val)
-    Y_val = np.float32(val_target)/ratio
+    Y_val = np.float32(val_target)
     print(X_train.shape)
     print(Y_train.shape)
     print(X_val.shape)
     print(Y_val.shape)
 
-    input_shape = (X_train.shape[1], )
+    input_shape = (int(X_train.shape[1]), )
     hidden_units = [256, 128, 64]
-    out_dim = Y_train.shape[1]
-    dropout_rate = 0.5
+    out_dim = int(Y_train.shape[1])
+    dropout_rate = 0.1
     l2_reg = 1e-4
     model = build_mlp_model(input_shape=input_shape,
                             hidden_units=hidden_units,
@@ -229,11 +226,11 @@ def main():
                             l2_reg=l2_reg)
     print(model.summary())
     epochs = 500
-    batch_size = 64
+    batch_size = 8
     learning_rate = 0.001
-    min_delta = 0.0001
+    min_delta = 0.00001
     patience = 20
-    save_path = 'result/CH4/20241216/mixup_cnn_eca_lstm/concentration'
+    save_path = 'result/CH4/20241216/reconstruction/concentration'
 
     start_time = time.time()
     history = train_model(model, X_train, Y_train, X_val, Y_val,
@@ -241,11 +238,8 @@ def main():
                 learning_rate=learning_rate, min_delta=min_delta, patience=patience,
                 save_path=save_path)
     end_time = time.time()
-
     print(f'Total training time: {(end_time - start_time):.2f} Seconds')
-    print(f'Average time per epoch: {(end_time - start_time) / epochs:.4f} Seconds')
 
-    universal_save(f'Running time: {(end_time - start_time) / epochs:.4f} Seconds', f'{save_path}/time.txt')
     universal_save(history['best_epoch'], f'{save_path}/best_epoch.txt')
     universal_save(history['train_r2'], f'{save_path}/train_acc.txt')
     universal_save(history['train_loss'], f'{save_path}/train_loss.txt')
@@ -262,13 +256,10 @@ def main():
     with open(f'{save_path}/network_config', 'w', encoding='utf-8') as f:
         json.dump(network_config, f, indent=2, ensure_ascii=False)
 
-    plot_training_history(history)
-
-    test(model, ratio, test_data)
+    evaluation(model, test_data)
 
 if __name__ == '__main__':
     main()
-
 
 
 

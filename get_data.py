@@ -1,4 +1,4 @@
-import matplotlib.pyplot as plt
+import os
 import pickle
 import tensorflow as tf
 import numpy as np
@@ -15,6 +15,7 @@ def save_to_pickle2(data_tuple, save_path):
     data_dict = {'data': data_tuple[0],
                 'labels': data_tuple[1]}
 
+    os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
     with open(save_path, 'wb') as f:
         pickle.dump(data_dict, f)
 
@@ -26,6 +27,7 @@ def save_to_pickle3(data_tuple, save_path):
                 'target': data_tuple[1],
                 'labels': data_tuple[2]}
 
+    os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
     with open(save_path, 'wb') as f:
         pickle.dump(data_dict, f)
 
@@ -173,26 +175,3 @@ class SequenceCMixup:
         mixed_Y = lambda_vals * Y + (1.0 - lambda_vals) * paired_Y
 
         return mixed_X, mixed_Y
-
-
-def plot_training_history(history):
-    fig, axes = plt.subplots(1, 2, figsize=(15, 8))
-
-    axes[0].plot(history['train_loss'], label='Train Loss')
-    axes[0].plot(history['val_loss'], label='Val Loss')
-    axes[0].set_title('Training and Validation Loss')
-    axes[0].set_xlabel('Epoch')
-    axes[0].set_ylabel('Loss')
-    axes[0].legend()
-    axes[0].grid(True)
-
-    axes[1].plot(history['train_r2'], label='Train R2')
-    axes[1].plot(history['val_r2'], label='Val R2')
-    axes[1].set_title('Training and Validation R2 Score')
-    axes[1].set_xlabel('Epoch')
-    axes[1].set_ylabel('R2 Score')
-    axes[1].legend()
-    axes[1].grid(True)
-
-    plt.tight_layout()
-    plt.show()

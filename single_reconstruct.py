@@ -5,7 +5,6 @@ import time
 import tensorflow as tf
 from get_data import universal_save
 from get_data import SequenceCMixup
-from get_data import plot_training_history
 from get_data import save_to_pickle3
 from model.model_cnn_lstm_eca_mlp import build_spectrum_model
 from sklearn import metrics
@@ -74,18 +73,25 @@ def train_model(model, X_train, Y_train, X_val, Y_val,
     print("Starting training...")
     for epoch in range(epochs):
         epoch_train_loss = 0.0
+        train_preds = []
+        train_targets = []
 
         for i, (batch_x, batch_y) in enumerate(train_dataset):
             progress_text = f"Epoch {epoch + 1}/{epochs}: Training batch {i + 1}/{num_train_batches}"
             print(f"\r{progress_text}", end="", flush=True)
 
             mixed_x, mixed_y = sequence_mixer(batch_x, batch_y)
-            loss_value, _ = train_step(model, optimizer, loss_fn, mixed_x, mixed_y)
+            loss_value, preds = train_step(model, optimizer, loss_fn, mixed_x, mixed_y)
             epoch_train_loss += loss_value
+            train_preds.append(preds)
+            train_targets.append(mixed_y)
 
         print(f"\r{' ' * len(progress_text)}\r", end="", flush=True)
 
+        train_preds_cat = tf.concat(train_preds, axis=0)
+        train_truth_cat = tf.concat(train_targets, axis=0)
         avg_train_loss = epoch_train_loss / num_train_batches
+        avg_train_r2 = r2_score(train_truth_cat.numpy(), train_preds_cat.numpy())
 
         epoch_val_loss = 0.0
         val_preds = []
@@ -93,8 +99,8 @@ def train_model(model, X_train, Y_train, X_val, Y_val,
         for batch_x, batch_y in val_dataset:
             loss_value, preds = val_step(model, loss_fn, batch_x, batch_y)
             epoch_val_loss += loss_value
-            val_preds.extend(preds)
-            val_targets.extend(batch_y)
+            val_preds.append(preds)
+            val_targets.append(batch_y)
 
         val_preds_cat = tf.concat(val_preds, axis=0)
         val_truth_cat = tf.concat(val_targets, axis=0)
@@ -103,6 +109,7 @@ def train_model(model, X_train, Y_train, X_val, Y_val,
 
         history['train_loss'].append(avg_train_loss)
         history['val_loss'].append(avg_val_loss)
+        history['train_r2'].append(avg_train_r2)
         history['val_r2'].append(avg_val_r2)
 
         improvement_details = ""
@@ -119,6 +126,7 @@ def train_model(model, X_train, Y_train, X_val, Y_val,
 
         print(f"Epoch {epoch + 1}/{epochs} - "
               f"loss: {avg_train_loss:.4f} - "
+              f"train_r2: {avg_train_r2:.4f} - "
               f"val_loss: {avg_val_loss:.4f} - "
               f"val_r2: {avg_val_r2:.4f} {improvement_details}")
 
@@ -143,10 +151,17 @@ def train_model(model, X_train, Y_train, X_val, Y_val,
     return history
 
 
-def test(model, train_data, val_data, test_data, load_path):
-    pred_train = model.predict(train_data["data"])
-    pred_val = model.predict(val_data["data"])
-    pred_test = model.predict(test_data["data"])
+def as_conv1d_input(x):
+    x = np.asarray(x)
+    if x.ndim == 2:
+        x = x.reshape(x.shape[0], x.shape[1], 1)
+    return x
+
+
+def evaluation(model, train_data, val_data, test_data, load_path):
+    pred_train = model.predict(as_conv1d_input(train_data["data"]))
+    pred_val = model.predict(as_conv1d_input(val_data["data"]))
+    pred_test = model.predict(as_conv1d_input(test_data["data"]))
 
     MSE = metrics.mean_squared_error(test_data["target"], pred_test)
     RMSE = np.sqrt(metrics.mean_squared_error(test_data["target"], pred_test))
@@ -185,30 +200,32 @@ def main():
     val = val_data["data"]
     val_target = val_data["target"]
 
-    X_train = train.reshape(-1, train.shape[1], 1)
+    X_train = as_conv1d_input(train)
     Y_train = train_target
-    X_val = val.reshape(-1, val.shape[1], 1)
+    X_val = as_conv1d_input(val)
     Y_val = val_target
     print(X_train.shape)
     print(Y_train.shape)
     print(X_val.shape)
     print(Y_val.shape)
 
-    input_shape = (X_train.shape[1], 1)
+    input_shape = (int(X_train.shape[1]), 1)
     conv_filters = [256, 128]
     kernel_sizes = [5, 2]
     use_eca = True
+    use_lstm = True
     lstm_units = 256
     use_dense = False
     use_dropout = False
     dense_units = [256, 128, 64]
-    dropout_rate = 0.5
-    out_dim = Y_train.shape[1]
+    dropout_rate = 0.1
+    out_dim = int(Y_train.shape[1])
     l2_reg = 1e-4
     model = build_spectrum_model(input_shape=input_shape,
                                  conv_filters=conv_filters,
                                  kernel_sizes=kernel_sizes,
                                  use_eca=use_eca,
+                                 use_lstm=use_lstm,
                                  lstm_units=lstm_units,
                                  use_dense=use_dense,
                                  use_dropout=use_dropout,
@@ -224,7 +241,7 @@ def main():
     learning_rate = 0.001
     min_delta = 0.0001
     patience = 20
-    save_path = 'result/CH4/20241216/mixup_cnn_eca_lstm'
+    save_path = 'result/CH4/20241216/reconstruction'
 
     start_time = time.time()
     history = train_model(model, X_train, Y_train, X_val, Y_val,
@@ -232,11 +249,8 @@ def main():
                           learning_rate=learning_rate, min_delta=min_delta, patience=patience,
                           save_path=save_path)
     end_time = time.time()
-
     print(f'Total training time: {(end_time - start_time):.2f} Seconds')
-    print(f'Average time per epoch: {(end_time - start_time) / epochs:.4f} Seconds')
 
-    universal_save(f'Running time: {(end_time - start_time) / epochs:.4f} Seconds', f'{save_path}/time.txt')
     universal_save(history['best_epoch'], f'{save_path}/best_epoch.txt')
     universal_save(history['train_r2'], f'{save_path}/train_acc.txt')
     universal_save(history['train_loss'], f'{save_path}/train_loss.txt')
@@ -258,10 +272,7 @@ def main():
     with open(f'{save_path}/network_config', 'w', encoding='utf-8') as f:
         json.dump(network_config, f, indent=2, ensure_ascii=False)
 
-    plot_training_history(history)
-
-    test(model, train_data, val_data, test_data, save_path)
-
+    evaluation(model, train_data, val_data, test_data, save_path)
 
 if __name__ == '__main__':
     main()

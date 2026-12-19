@@ -1,6 +1,6 @@
 import math
 from keras.api import layers, Model
-from keras.api.layers import Input, Conv1D, LSTM, Flatten, Dense, Dropout, BatchNormalization, Activation, MaxPooling1D
+from keras.api.layers import Input, Conv1D, LSTM, Flatten, Dense, Dropout, BatchNormalization, Activation, MaxPooling1D, GlobalAveragePooling1D
 from keras.api.regularizers import l2
 
 class ECABlock1D(layers.Layer):
@@ -44,6 +44,7 @@ def build_spectrum_model(
         conv_filters=[256, 64],
         kernel_sizes=[5, 2],
         use_eca=True,
+        use_lstm=True,
         lstm_units=700,
         dense_units=[256, 256, 64],
         use_dense=True,
@@ -81,7 +82,10 @@ def build_spectrum_model(
         eca = ECABlock1D()(x)
         x = layers.add([x, eca])
 
-    x = LSTM(lstm_units)(x)
+    if use_lstm:
+        x = LSTM(lstm_units)(x)
+    else:
+        x = Flatten()(x)
 
     if use_dense and dense_units:
         for i, units in enumerate(dense_units, 1):
