@@ -29,7 +29,7 @@ def train_model(model, X_train, Y_train, X_val, Y_val,
         .batch(batch_size).prefetch(tf.data.AUTOTUNE)
     optimizer = tf.keras.optimizers.Adam(learning_rate=learning_rate)
     loss_fn = tf.keras.losses.MeanSquaredError()
-    cmixup = CMixup(bandwidth=1.0, distance_metric='l2', beta_alpha=0.1)
+    cmixup = CMixup(bandwidth=750, distance_metric='l2', beta_alpha=0.1)
 
     @tf.function
     def train_step(model, optimizer, loss_fn, x_batch, y_batch):

@@ -100,8 +100,8 @@ python multi_predict.py
 
 ## Single-gas detection
  - Data ----Code Implementation in `dataset_single.py`----
-1. Time-Domain Signals in `raw_data/20241216/O_ch4_experimentData_1600_slide.pkl`
-2. Reference Spectra in `raw_data/20241216/commercialSpectrum_1600.pkl`
+1. Time-Domain Signals in `raw_data/20241216/O_ch4_experimentData_20241216_slidingAverage.pkl`
+2. Reference Spectra in `raw_data/20241216/commercialSpectrum_20241216_slidingAverage.pkl`
 3. Gas Concentration (100 measurements per concentration)
  - Spectral reconstruction ----Code Implementation in `single_reconstruct.py`----
  - Concentration prediction ----Code Implementation in `single_predict.py`----

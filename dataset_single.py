@@ -25,9 +25,9 @@ def create_dataset(data_elect, data_light, lab, test_size1, test_size2, random_s
 
 
 def main():
-    with open('raw_data/20241216/O_ch4_experimentData_1600_slide.pkl', 'rb') as f:
+    with open('raw_data/20241216/O_ch4_experimentData_20241216_slidingAverage.pkl', 'rb') as f:
         data0_elect = pickle.load(f)
-    with open('raw_data/20241216/commercialSpectrum_1600.pkl', 'rb') as f:
+    with open('raw_data/20241216/commercialSpectrum_20241216_slidingAverage.pkl', 'rb') as f:
         data0_light = pickle.load(f)
     print(data0_elect.shape)
     print(data0_light.shape)
